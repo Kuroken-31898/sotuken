@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>細胞追跡システム</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>細胞追跡システム</h1>
+        </header>
+        
+        <main>
+            <section class="upload-section">
+                <h2>動画アップロード</h2>
+                <input type="file" id="videoInput" accept="video/*">
+                <button id="uploadBtn" disabled>アップロード</button>
+                <div id="uploadStatus"></div>
+            </section>
+            
+            <section class="control-section" style="display: none;" id="controlSection">
+                <h2>処理パラメータ</h2>
+                
+                <div class="method-selection">
+                    <h3>処理方法選択</h3>
+                    <div class="radio-group">
+                        <label>
+                            <input type="radio" name="processingMethod" value="threshold" checked>
+                            従来の閾値処理
+                        </label>
+                        <label>
+                            <input type="radio" name="processingMethod" value="laplacian_gaussian">
+                            ラプラシアン・ガウシアンフィルター
+                        </label>
+                    </div>
+                </div>
+                
+                <div class="params-grid">
+                    <!-- 共通パラメータ -->
+                    <div class="param-group" id="morphKernelGroup">
+                        <label for="morphKernel">モルフォロジーカーネル:</label>
+                        <input type="range" id="morphKernel" min="3" max="15" step="2" value="5">
+                        <span id="morphValue" class="editable-value">5</span>
+                    </div>
+                    
+                    <div class="param-group" id="morphIterGroup">
+                        <label for="morphIter">モルフォロジー反復:</label>
+                        <input type="range" id="morphIter" min="1" max="10" value="2">
+                        <span id="morphIterValue" class="editable-value">2</span>
+                    </div>
+                    
+                    <!-- 閾値処理パラメータ -->
+                    <div class="param-group threshold-param" id="blurKernelGroup">
+                        <label for="blurKernel">ブラーカーネル:</label>
+                        <input type="range" id="blurKernel" min="3" max="15" step="2" value="5">
+                        <span id="blurValue" class="editable-value">5</span>
+                    </div>
+                    
+                    <div class="param-group threshold-param" id="thresholdGroup">
+                        <label for="threshold">閾値:</label>
+                        <input type="range" id="threshold" min="0" max="255" value="127">
+                        <span id="thresholdValue" class="editable-value">127</span>
+                    </div>
+                    
+                    <!-- ラプラシアン・ガウシアンパラメータ -->
+                    <div class="param-group laplacian-param" id="gaussianKernelGroup" style="display: none;">
+                        <label for="gaussianKernel">ガウシアンカーネル:</label>
+                        <input type="range" id="gaussianKernel" min="3" max="15" step="2" value="5">
+                        <span id="gaussianValue" class="editable-value">5</span>
+                    </div>
+                    
+                    <div class="param-group laplacian-param" id="laplacianKernelGroup" style="display: none;">
+                        <label for="laplacianKernel">ラプラシアンカーネル:</label>
+                        <input type="range" id="laplacianKernel" min="1" max="7" step="2" value="3">
+                        <span id="laplacianKernelValue" class="editable-value">3</span>
+                    </div>
+                    
+                    <div class="param-group laplacian-param" id="laplacianThresholdGroup" style="display: none;">
+                        <label for="laplacianThreshold">ラプラシアン閾値:</label>
+                        <input type="range" id="laplacianThreshold" min="1" max="255" value="50">
+                        <span id="laplacianThresholdValue" class="editable-value">50</span>
+                    </div>
+                    
+                    <!-- フィルタリングパラメータ -->
+                    <div class="param-group" id="minAreaGroup">
+                        <label for="minArea">最小面積:</label>
+                        <input type="range" id="minArea" min="10" max="20000" value="100">
+                        <span id="minAreaValue" class="editable-value">100</span>
+                    </div>
+                    
+                    <div class="param-group" id="maxAreaGroup">
+                        <label for="maxArea">最大面積:</label>
+                        <input type="range" id="maxArea" min="1000" max="80000" value="5000">
+                        <span id="maxAreaValue" class="editable-value">5000</span>
+                    </div>
+                    
+                    <div class="param-group" id="maxAspectRatioGroup">
+                        <label for="maxAspectRatio">最大アスペクト比:</label>
+                        <input type="range" id="maxAspectRatio" min="1.0" max="10.0" step="0.1" value="3.0">
+                        <span id="maxAspectRatioValue" class="editable-value">3.0</span>
+                    </div>
+                </div>
+                
+                <div class="frame-control">
+                    <label for="frameSlider">フレーム:</label>
+                    <input type="range" id="frameSlider" min="0" max="100" value="0">
+                    <span id="frameValue">0 / 0</span>
+                </div>
+                
+                <button id="processBtn">処理実行</button>
+                <button id="exportBtn">動画エクスポート</button>
+            </section>
+            
+            <section class="display-section" style="display: none;" id="displaySection">
+                <h2>処理結果</h2>
+                <div class="image-container">
+                    <div class="image-item">
+                        <h3>元画像（ガイド付き）</h3>
+                        <img id="originalImage" alt="元画像">
+                        <p class="guide-info">青円: 最小面積 | 赤円: 最大面積 | 緑長方形: 最大アスペクト比</p>
+                    </div>
+                    <div class="image-item">
+                        <h3 id="binaryImageTitle">二値化画像（リアルタイム）</h3>
+                        <img id="binaryImage" alt="処理結果画像">
+                    </div>
+                    <div class="image-item">
+                        <h3>検出結果</h3>
+                        <img id="overlayImage" alt="検出結果">
+                        <p class="process-info">「処理実行」ボタンで更新</p>
+                    </div>
+                </div>
+                <div id="cellInfo"></div>
+            </section>
+            
+            <section class="export-section" style="display: none;" id="exportSection">
+                <h2>エクスポート結果</h2>
+                <div id="exportStatus"></div>
+            </section>
+        </main>
+    </div>
+    
+    <!-- 直接入力用のモーダル -->
+    <div id="inputModal" class="modal">
+        <div class="modal-content">
+            <span class="close">&times;</span>
+            <h3>値の直接入力</h3>
+            <label id="inputLabel">値:</label>
+            <input type="number" id="directInput" step="0.1">
+            <div class="modal-buttons">
+                <button id="applyBtn">適用</button>
+                <button id="cancelBtn">キャンセル</button>
+            </div>
+        </div>
+    </div>
+    
+    <script src="{{ url_for('static', filename='script.js') }}"></script>
+</body>
+</html>
